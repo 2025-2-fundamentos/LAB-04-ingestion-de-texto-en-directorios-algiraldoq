@@ -4,7 +4,10 @@
 """
 Escriba el codigo que ejecute la accion solicitada en cada pregunta.
 """
-
+import os
+import zipfile
+import glob
+import pandas as pd
 
 def pregunta_01():
     """
@@ -71,3 +74,56 @@ def pregunta_01():
 
 
     """
+    FILES_DIR = os.path.join(os.getcwd(), "files")
+    INPUT_ZIP = os.path.join(FILES_DIR, "input.zip")
+    INPUT_DIR = os.path.join(FILES_DIR, "input")
+    OUTPUT_DIR = os.path.join(FILES_DIR, "output")
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    if not os.path.exists(INPUT_DIR):
+        if not os.path.exists(INPUT_ZIP):
+             raise FileNotFoundError(f"Error: El archivo ZIP no se encontró en: {INPUT_ZIP}")
+        
+        try:
+            with zipfile.ZipFile(INPUT_ZIP, 'r') as zip_ref:
+                zip_ref.extractall(FILES_DIR)
+        except Exception as e:
+            raise Exception(f"Error al descomprimir el archivo: {e}")
+            
+    def load_data_from_directory(base_dir):
+        """Carga frases y el sentimiento (ahora 'target') desde las subcarpetas."""
+        data = []
+        sentiment_dirs = ['positive', 'negative', 'neutral']
+
+        for sentiment in sentiment_dirs:
+            path_pattern = os.path.join(base_dir, sentiment, "*.txt")
+            file_list = glob.glob(path_pattern)
+            
+            for file_path in file_list:
+                try:
+                    with open(file_path, 'r', encoding='utf-8') as f:
+                        phrase = f.read().strip()
+                except UnicodeDecodeError:
+                    with open(file_path, 'r', encoding='latin-1') as f:
+                        phrase = f.read().strip()
+                except Exception:
+                    continue
+                    
+                if phrase:
+                    data.append({
+                        "phrase": phrase,
+                        "target": sentiment  
+                    })
+                    
+        return pd.DataFrame(data)
+
+    train_dir = os.path.join(INPUT_DIR, "train")
+    df_train = load_data_from_directory(train_dir)
+    
+    df_train.to_csv(os.path.join(OUTPUT_DIR, "train_dataset.csv"), index=False)
+
+    test_dir = os.path.join(INPUT_DIR, "test")
+    df_test = load_data_from_directory(test_dir)
+    
+    df_test.to_csv(os.path.join(OUTPUT_DIR, "test_dataset.csv"), index=False)
